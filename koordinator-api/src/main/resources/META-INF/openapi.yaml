@@ -12,79 +12,9 @@ servers:
 tags: 
   - name: lunch
     description: Endpointi namenjeni organizaciji kosila
-  - name: restaurants
-    description: Endpointi namenjeni brskanju po možnih restavracijah
 
 
 paths:
-  /restaurants:
-    get:
-      operationId: getAllRestaurants
-      summary: Vrne seznam vseh restavracij
-      tags: [restaurants]
-      parameters:
-        - name: city
-          in: query
-          required: false
-          description: Mesto kjer se nahaja
-          schema: {type: string}
-        - name: page
-          in: query
-          required: false
-          description: Stran seznama vseh restavracij
-          schema: {type: integer, default: 1, minimum: 1}
-        - $ref: '#/components/parameters/Limit'
-      responses:
-        "200":
-          description: Vse restavracije
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Restaurant'
-        "400":
-          $ref: '#/components/responses/BadRequest'
-        "422":
-          $ref: '#/components/responses/InvalidInput'
-        "502":
-          $ref: '#/components/responses/BadGateway'
-        default:
-          $ref: '#/components/responses/UnexpectedError'
-
-  /restaurants/{id}:
-    get:
-      operationId: getRestaurantById
-      summary: Bolj podrobno opiše podatke o označeni restavraciji
-      tags: [restaurants]
-      parameters:
-        - name: id
-          in: path
-          required: true
-          description: Id označene restavracije
-          schema: {type: string}
-      responses:
-        "200":
-          description: Restavracija z id-jem Id bolj podrobno
-          headers: 
-            ETag:
-              description: Verzija restavracije
-              schema: {type: string}
-            Cache-Control:
-              schema: {type: string}
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/RestaurantDetails'
-        "304":
-          description: Restavracija se ni spremenila
-        "404":
-          $ref: '#/components/responses/NotFound'
-        "502":
-          $ref: '#/components/responses/BadGateway'
-        default:
-          $ref: '#/components/responses/UnexpectedError'
-
   /lunch-options:
     get:
       operationId: getLunchOptions
@@ -177,12 +107,6 @@ paths:
 
 components:
   parameters:
-    Limit:
-      name: limit
-      in: query
-      required: false
-      description: Največje število vrnjenih rezultatov
-      schema: {type: integer, default: 15, minimum: 1, maximum: 40}
     Lat:
       name: lat
       in: query
