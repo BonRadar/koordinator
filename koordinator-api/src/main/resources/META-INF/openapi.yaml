@@ -1,0 +1,311 @@
+openapi: 3.1.0
+info:
+  title: Koordinator API
+  description: Koordiniranje med mikrostoritvijo poti, restavracije in frontendom
+  version: 1.0.0
+  contact:
+    name: Developer 02
+    email: lp76093@student.uni-lj.si
+servers:
+  - url: http://localhost:8080/v1
+    description: razvoj
+tags: 
+  - name: lunch
+    description: Endpointi namenjeni organizaciji kosila
+
+
+paths:
+  /lunch-options:
+    get:
+      operationId: getLunchOptions
+      summary: Pridobi restavracije, ki so znotraj geografskega in časovnega dosega
+      description: >-
+        Za bližnje restavracije izračuna pot tja (odhod ob departAt) in pot nazaj
+        (odhod po prihodu + eatMinutes). Vrne samo možnosti, pri katerih je restavracija
+        odprta in je prihod nazaj najkasneje ob returnBy, razvrščene padajoče po slackMinutes.
+        Če ustrezne možnosti ni, vrne prazen seznam.
+      tags: [lunch]
+      parameters:
+        - $ref: '#/components/parameters/Lat'
+        - $ref: '#/components/parameters/Lon'
+        - $ref: '#/components/parameters/DepartAt'
+        - $ref: '#/components/parameters/ReturnBy'
+        - $ref: '#/components/parameters/ReturnLat'
+        - $ref: '#/components/parameters/ReturnLon'
+        - $ref: '#/components/parameters/EatMinutes'
+        - name: radius
+          in: query
+          required: false
+          description: Največja razdalja okrog izhodišča v metrih
+          schema: {type: integer, default: 1000, minimum: 1, maximum: 3000}
+        - name: maxPrice
+          in: query
+          required: false
+          description: Najvišja cena obroka
+          schema: {type: number, format: double, minimum: 0}
+        - name: limit
+          in: query
+          required: false
+          description: Največje število vrnjenih možnosti
+          schema: {type: integer, default: 5, minimum: 1, maximum: 10}
+      responses:
+        "200":
+          description: Seznam dosegljivih možnosti za kosilo
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LunchOption'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "422":
+          $ref: '#/components/responses/InvalidInput'
+        "502":
+          $ref: '#/components/responses/BadGateway'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+  /lunch-options/{restaurantId}:
+    get:
+      operationId: getLunchOptionByRestaurantId
+      summary: Podrobnosti možnosti za kosilo v izbrani restavraciji
+      description: >-
+        Vrne podrobnosti restavracije ter pot tja in nazaj. Če se obisk v danem
+        časovnem oknu ne izide, je odgovor še vedno 200 s feasible=false.
+      tags: [lunch]
+      parameters:
+        - name: restaurantId
+          in: path
+          required: true
+          description: Id izbrane restavracije
+          schema: {type: string}
+        - $ref: '#/components/parameters/Lat'
+        - $ref: '#/components/parameters/Lon'
+        - $ref: '#/components/parameters/DepartAt'
+        - $ref: '#/components/parameters/ReturnBy'
+        - $ref: '#/components/parameters/ReturnLat'
+        - $ref: '#/components/parameters/ReturnLon'
+        - $ref: '#/components/parameters/EatMinutes'
+      responses:
+        "200":
+          description: Podrobnosti možnosti za kosilo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LunchOptionDetails'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "422":
+          $ref: '#/components/responses/InvalidInput'
+        "502":
+          $ref: '#/components/responses/BadGateway'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+
+components:
+  parameters:
+    Lat:
+      name: lat
+      in: query
+      required: true
+      description: Zemljepisna širina izhodišča
+      schema: {type: number, format: double, minimum: -90, maximum: 90}
+    Lon:
+      name: lon
+      in: query
+      required: true
+      description: Zemljepisna dolžina izhodišča
+      schema: {type: number, format: double, minimum: -180, maximum: 180}
+    DepartAt:
+      name: departAt
+      in: query
+      required: true
+      description: Čas odhoda z izhodišča
+      schema: {type: string, format: date-time}
+    ReturnBy:
+      name: returnBy
+      in: query
+      required: true
+      description: Najkasnejši čas prihoda nazaj; mora biti za departAt
+      schema: {type: string, format: date-time}
+    ReturnLat:
+      name: returnLat
+      in: query
+      required: false
+      description: Zemljepisna širina cilja vrnitve. Podana skupaj z returnLon; privzeto lat.
+      schema: {type: number, format: double, minimum: -90, maximum: 90}
+    ReturnLon:
+      name: returnLon
+      in: query
+      required: false
+      description: Zemljepisna dolžina cilja vrnitve. Podana skupaj z returnLat; privzeto lon.
+      schema: {type: number, format: double, minimum: -180, maximum: 180}
+    EatMinutes:
+      name: eatMinutes
+      in: query
+      required: false
+      description: Predviden čas za kosilo v minutah
+      schema: {type: integer, default: 30, minimum: 5, maximum: 120}
+
+  responses:
+    BadRequest:
+      description: Nepravilno oblikovan zahtevek
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: Vir ni najden
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    InvalidInput:
+      description: Manjkajoči ali neveljavni parametri
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/ValidationProblem'}
+    BadGateway:
+      description: Mikrostoritev restavracije ali poti ne deluje
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    UnexpectedError:
+      description: Nepričakovana napaka
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+
+  schemas:
+    LunchOption:
+      type: object
+      required: [restaurant, routeToRestaurant, routeBack, slackMinutes]
+      properties:
+        restaurant: {$ref: '#/components/schemas/Restaurant'}
+        routeToRestaurant:
+          $ref: '#/components/schemas/Route'
+          description: Pot do restavracije
+        routeBack:
+          $ref: '#/components/schemas/Route'
+          description: Pot od restavracije nazaj
+        slackMinutes:
+          type: integer
+          description: Rezerva med prihodom nazaj in returnBy v minutah
+
+    LunchOptionDetails:
+      type: object
+      required: [restaurant, feasible, routeToRestaurant]
+      properties:
+        restaurant: {$ref: '#/components/schemas/RestaurantDetails'}
+        feasible:
+          type: boolean
+          description: Ali je restavracija odprta in se obisk izide do returnBy
+        routeToRestaurant:
+          $ref: '#/components/schemas/Route'
+          description: Pot do restavracije
+        routeBack:
+          $ref: '#/components/schemas/Route'
+          description: Pot nazaj.
+        slackMinutes:
+          type: integer
+          description: Rezerva v minutah; negativna pomeni zamudo. Odsotna, če ene od poti ni.
+
+    Restaurant:
+      type: object
+      required: [id, name, lat, lon, address]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        address: {type: string}
+        lat: {type: number, format: double}
+        lon: {type: number, format: double}
+        distanceMeters: {type: number, format: double}
+        openingHours: {type: string}
+        price: {type: number, format: double}
+
+    RestaurantDetails:
+      type: object
+      required: [id, name, lat, lon, address]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        address: {type: string}
+        lat: {type: number, format: double}
+        lon: {type: number, format: double}
+        city: {type: string}
+        openingHours: {type: string}
+        price: {type: number, format: double}
+        phone: {type: string}
+        menu:
+          type: array
+          items: {type: string}
+        features:
+          type: array
+          items: {type: string}
+
+    Route:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [OK, NO_ROUTE]
+        departAt: {type: string, format: date-time}
+        arriveAt: {type: string, format: date-time}
+        durationSeconds: {type: integer, format: int32}
+        legs:
+          type: array
+          items: {$ref: '#/components/schemas/Leg'}
+
+    Leg:
+      type: object
+      required: [mode, from, to, departAt, arriveAt, durationSeconds]
+      properties:
+        mode:
+          type: string
+          enum: [WALK, BUS]
+        from: {$ref: '#/components/schemas/Place'}
+        to: {$ref: '#/components/schemas/Place'}
+        departAt: {type: string, format: date-time}
+        arriveAt: {type: string, format: date-time}
+        durationSeconds: {type: integer, format: int32}
+        distanceMeters: {type: integer, format: int32}
+        line: {type: string}
+
+    Place:
+      type: object
+      required: [lat, lon]
+      description: "Točka na poti: avtobusna postaja ali poljubna lokacija."
+      properties:
+        name: {type: string}
+        stopId: {type: string}
+        lat: {type: number, format: double}
+        lon: {type: number, format: double}
+
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: {type: string, format: uri-reference}
+        title: {type: string}
+        status: {type: integer, format: int32}
+        detail: {type: string}
+        instance: {type: string, format: uri-reference}
+
+    ValidationProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [errors]
+          properties:
+            errors:
+              type: array
+              items: {$ref: '#/components/schemas/ValidationError'}
+
+    ValidationError:
+      type: object
+      required: [pointer, detail]
+      properties:
+        pointer: {type: string}
+        detail: {type: string}
